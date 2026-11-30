@@ -23,6 +23,9 @@
 - Les écritures de `model.toml` par le bench, `/rebench` et le marquage « non
   chargeable » placent désormais leurs clés avant la première section : ajoutées en fin
   de fichier, elles tombaient dans `[sampling]` et disparaissaient du niveau racine.
+  Une section `[sampling]` encore commentée (gabarit) compte aussi comme repère, sinon
+  la décommenter sur place y faisait passer le contexte et les threads calibrés ; les
+  commentaires collés à la section restent avec elle.
 
 ## 2026-10-21 : session privée, rien ne sort de Loom (couche applicative)
 
