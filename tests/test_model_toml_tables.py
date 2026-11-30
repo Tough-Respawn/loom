@@ -5,7 +5,9 @@ section : ajoutée en fin de fichier, une clé tombe dans la dernière table
 
 from __future__ import annotations
 
+import re
 import tomllib
+from pathlib import Path
 
 import pytest
 
@@ -55,6 +57,69 @@ def test_insert_top_level_ignore_un_tableau_multiligne():
         "",
         "[sampling]",
     ]
+
+
+def test_insert_top_level_avant_une_section_sampling_commentee():
+    # Gabarit : la section est encore commentée ; une fois décommentée sur place, tout
+    # ce qui la suit lui appartiendrait.
+    lines = ["a = 1", "", "# [sampling]", "# top_k = <entier>"]
+    assert insert_top_level(lines, ["b = 2"]) == [
+        "a = 1",
+        "",
+        "b = 2",
+        "",
+        "# [sampling]",
+        "# top_k = <entier>",
+    ]
+
+
+def test_insert_top_level_garde_le_commentaire_colle_a_la_section():
+    lines = ["a = 1", "", "# Échantillonnage de la fiche", "[sampling]", "top_k = 20"]
+    assert insert_top_level(lines, ["b = 2"]) == [
+        "a = 1",
+        "",
+        "b = 2",
+        "",
+        "# Échantillonnage de la fiche",
+        "[sampling]",
+        "top_k = 20",
+    ]
+
+
+def _decommenter_sampling(text: str) -> str:
+    """Ce que fait l'utilisateur sur le gabarit : décommenter le bloc [sampling] sur
+    place et remplacer les marqueurs par des valeurs."""
+    out, in_block = [], False
+    for line in text.splitlines():
+        if re.match(r"^# \[sampling", line):
+            in_block = True
+        elif not line.startswith("#"):
+            in_block = (
+                False  # le bloc commenté s'arrête à la première ligne non commentée
+            )
+        if in_block:
+            line = line[2:].replace("<entier>", "20").replace("<nombre>", "0.5")
+        out.append(line)
+    return "\n".join(out) + "\n"
+
+
+def test_gabarit_bench_puis_decommente_garde_les_cles_a_la_racine(tmp_path):
+    gabarit = Path(__file__).parents[1] / "loom" / "models" / "_TEMPLATE" / "model.toml"
+    toml = tmp_path / "model.toml"
+    toml.write_text(gabarit.read_text(encoding="utf-8"), encoding="utf-8")
+    _set_model_context(tmp_path / "m.gguf", 32768, "pente")
+    _set_model_threads(tmp_path / "m.gguf", 6, "d")
+    toml.write_text(
+        _decommenter_sampling(toml.read_text(encoding="utf-8")), encoding="utf-8"
+    )
+    d = tomllib.loads(toml.read_text(encoding="utf-8"))
+    assert (d.get("context"), d.get("threads")) == (32768, 6)
+    assert d["sampling"] == {
+        "top_k": 20,
+        "min_p": 0.5,
+        "repeat_penalty": 0.5,
+        "no_think": {"temperature": 0.5},
+    }
 
 
 @pytest.mark.parametrize(
