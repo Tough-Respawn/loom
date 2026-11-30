@@ -612,9 +612,11 @@ def create_app(
 
     # Avant chaque requête locale : appliquer une config llama-swap mise en attente
     # (modifier le catalogue n'interrompt pas le modèle qui tourne).
-    from loom.web.routes.config import _install_swap_preflight
+    from loom.web.routes.config import _install_local_sampling, _install_swap_preflight
 
     _install_swap_preflight(S)
+    # Réglages d'échantillonnage du model.toml, lus à chaque requête de conversation.
+    _install_local_sampling(S)
 
     # Le thread dormant permet d'activer keep-warm à chaud.
     threading.Thread(

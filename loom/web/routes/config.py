@@ -214,6 +214,27 @@ def _install_swap_preflight(S) -> None:
         S.client.local_preflight = lambda model: _swap_preflight(S, model)
 
 
+def _local_sampling(S, model: str, thinking: bool) -> dict:
+    """Réglages d'échantillonnage ([sampling] du model.toml) du modèle local `model`.
+    La liste des modèles est relue à chaque appel : un modèle monté à chaud y figure."""
+    from pathlib import Path
+
+    from loom.agent.sampling import sampling_for
+
+    spec = next((m for m in S.local_model_specs if m.get("id") == model), None)
+    if not spec or not spec.get("dir"):
+        return {}
+    return sampling_for(Path(spec["dir"]) / "model.toml", thinking)
+
+
+def _install_local_sampling(S) -> None:
+    """Branche la lecture des réglages d'échantillonnage sur le client."""
+    if getattr(S, "client", None) is not None:
+        S.client.local_sampling = lambda model, thinking: _local_sampling(
+            S, model, thinking
+        )
+
+
 def _apply_to_model_server(S, section):
     """Param SERVEUR/OVERRIDE (affecte le lancement de llama-server) : régénère le yaml et
     décharge les modèles locaux -> ils se relancent avec les nouveaux args au prochain usage

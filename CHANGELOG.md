@@ -6,6 +6,24 @@
 
 ---
 
+## 2026-11-30 : échantillonnage par modèle local
+
+- Un modèle local peut déclarer ses réglages d'échantillonnage dans son `model.toml` :
+  section `[sampling]` (mode réflexion) et `[sampling.no_think]` (mode sans réflexion,
+  par-dessus la première). Clés admises : `temperature`, `top_p`, `top_k`, `min_p`,
+  `presence_penalty`, `repeat_penalty`. Une clé inconnue ou une valeur hors bornes est
+  ignorée seule, avec un avertissement `sampling.invalid` une fois par version du
+  fichier.
+- Le fichier est relu à la requête : une modification vaut au tour suivant, sans
+  redémarrer ni recharger le modèle. S'applique à la conversation (avec ou sans outils)
+  et aux sous-agents ; ni aux appels annexes (titre, résumé, réflexion…), ni aux modèles
+  distants.
+- Un modèle sans section envoie exactement la même requête qu'avant (`repeat_penalty =
+  1.1` imposé par Loom, le reste venant du GGUF puis des défauts de llama-server).
+- Les écritures de `model.toml` par le bench, `/rebench` et le marquage « non
+  chargeable » placent désormais leurs clés avant la première section : ajoutées en fin
+  de fichier, elles tombaient dans `[sampling]` et disparaissaient du niveau racine.
+
 ## 2026-10-21 : session privée, rien ne sort de Loom (couche applicative)
 
 - Avant, la case « Session privée » ne gardait que les sous-agents sur le modèle de la

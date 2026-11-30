@@ -42,3 +42,14 @@ size_mb = 0                                  # à renseigner : taille du GGUF en
 
 # --- Présentation (optionnel) ---
 # description = "Description du modèle pour le sélecteur"
+
+# --- Échantillonnage (optionnel ; à garder EN FIN de fichier) ---
+# Sans section, llama-server applique les valeurs du GGUF puis ses défauts, et Loom
+# ajoute repeat_penalty = 1.1. Clés : temperature, top_p, top_k, min_p,
+# presence_penalty, repeat_penalty. Valeurs : celles de la fiche du modèle.
+# [sampling]               # mode réflexion (défaut de Loom)
+# top_k = <entier>
+# min_p = <nombre>
+# repeat_penalty = <nombre>
+# [sampling.no_think]      # mode sans réflexion : remplace les clés ci-dessus
+# temperature = <nombre>
