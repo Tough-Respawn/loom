@@ -414,6 +414,8 @@ def test_l_app_branche_le_prealable_sur_le_client(tmp_path, monkeypatch):
         remote_store_path=str(tmp_path / "remote_models.json"),
     )
     assert callable(getattr(app.S.client, "local_preflight", None))
+    # Réglages d'échantillonnage du model.toml, même patron de crochet.
+    assert callable(getattr(app.S.client, "local_sampling", None))
 
 
 @pytest.mark.parametrize(
