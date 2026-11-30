@@ -9,6 +9,7 @@ from typing import Any
 from loom.agent.compaction import _message_chars
 from loom.agent.calltrace import traced_create
 from loom.agent.debuglog import _debug, log_event
+from loom.agent.sampling import EXTRA_BODY_KEYS, TOP_LEVEL_KEYS
 
 
 def _usage_dict(usage: Any) -> dict:
@@ -83,7 +84,10 @@ def build_create_kwargs(
     native_extras: bool = True,
     reasoning_history: bool = False,
     id_slot: int | None = None,
+    sampling: dict | None = None,
 ) -> dict:
+    """`sampling` : réglages d'échantillonnage du modèle local (loom.agent.sampling),
+    déjà fusionnés selon `thinking` ; ils remplacent la base `repeat_penalty`."""
     request_messages = messages
     if reasoning_history:
         # DeepSeek et quelques providers thinking exigent que chaque ancien message
@@ -117,6 +121,13 @@ def build_create_kwargs(
         # llama.cpp ne pénalise pas la répétition par défaut ; rester modéré pour ne
         # pas gêner les motifs légitimes du code.
         extra_body: dict = {"repeat_penalty": 1.1, "repeat_last_n": 64}
+        # Réglages déclarés dans le model.toml : remplacent la base ci-dessus.
+        for key in TOP_LEVEL_KEYS:
+            if sampling and key in sampling:
+                kwargs[key] = sampling[key]
+        for key in EXTRA_BODY_KEYS:
+            if sampling and key in sampling:
+                extra_body[key] = sampling[key]
         if not thinking:
             # Paramètre non standard du template local pour couper la réflexion préalable.
             extra_body["chat_template_kwargs"] = {"enable_thinking": False}
