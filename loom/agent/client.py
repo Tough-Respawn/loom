@@ -181,6 +181,20 @@ class LoomClient:
         except Exception as e:  # noqa: BLE001 - jamais bloquant
             _debug("PREFLIGHT_ERR", f"{model} : {e}", terminal=False)
 
+    def _sampling_for(self, model: str | None, thinking: bool) -> dict | None:
+        """Réglages d'échantillonnage du modèle LOCAL, lus par le crochet posé par
+        loom.web (`local_sampling`, section [sampling] du model.toml). Jamais pour un
+        distant : `_resolve` lui passe aussi les extras natifs. Best-effort : None si
+        pas de crochet ou en cas d'erreur, la requête part alors comme avant."""
+        hook = getattr(self, "local_sampling", None)
+        if hook is None or self.is_remote(model):
+            return None
+        try:
+            return hook(model or self.model, thinking) or None
+        except Exception as e:  # noqa: BLE001 - jamais bloquant
+            _debug("SAMPLING_ERR", f"{model} : {e}", terminal=False)
+            return None
+
     def summarize_slice(
         self,
         old_messages: list[dict],
@@ -1115,6 +1129,9 @@ class LoomClient:
         `id_slot` : None = slot annexe (reflect, synthèse recall…) ; le fil
         principal sans outils et le keep-warm passent 0 explicitement."""
         oai, api_model, native = self._resolve(model)
+        # Réglages du modèle : fil principal seulement, décidé sur l'id_slot de
+        # l'APPELANT (l'annexe d'un modèle à un slot tombe aussi sur le slot 0).
+        sampling = self._sampling_for(model, thinking) if id_slot == 0 else None
         if id_slot is None:
             id_slot = self.annex_slot(model)
         id_slot = self._slot_arg(model, id_slot)
@@ -1131,6 +1148,7 @@ class LoomClient:
             native_extras=native,
             reasoning_history=reasoning_history,
             id_slot=id_slot,
+            sampling=sampling,
         )
         _debug_messages(kwargs["model"], kwargs["messages"])
         try:
@@ -1148,6 +1166,7 @@ class LoomClient:
                 native_extras=native,
                 reasoning_history=True,
                 id_slot=id_slot,
+                sampling=sampling,
             )
             log_event("reasoning_history.retry", level="WARN", model=api_model)
             stream = traced_create(oai, "annex", **kwargs)
@@ -1551,6 +1570,8 @@ class LoomClient:
         convo = list(messages)
         # Résoudre une fois le modèle et les extensions natives pour tout l'appel.
         oai, api_model, native = self._resolve(model)
+        # Réglages du model.toml, lus une fois par appel (conversation et sous-agents).
+        sampling = self._sampling_for(model, thinking)
         reasoning_key = model or self.model
         tools = registry.openai_tools() if registry else None
         # Les sous-générateurs partagent ces compteurs et publient leur issue via `action`.
@@ -1605,6 +1626,7 @@ class LoomClient:
                 native_extras=native,
                 reasoning_history=st["reasoning_history"],
                 id_slot=self._slot_arg(model, id_slot),
+                sampling=sampling,
             )
             _debug_messages(kwargs["model"], kwargs["messages"])
             # Une variation des outils, placés en tête de prompt, invalide tout le cache.
