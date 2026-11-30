@@ -32,6 +32,7 @@ from loom.runtime.model_install import (
     write_model_toml,
 )
 from loom.runtime.gguf_meta import TypeGGUFInconnu, read_gguf_meta
+from loom.runtime.model_toml import insert_top_level
 from loom.runtime.hf_catalog import HfCatalogError
 from loom.runtime.platform_info import detect as detect_platform
 from loom.runtime.term import colorize, supports_color
@@ -967,7 +968,7 @@ def _set_model_context(gguf_path: Path, context: int, mecanisme: str) -> None:
                 lines[i - 1] = stamp
             break
     else:
-        lines += ["", stamp, new_line]
+        lines = insert_top_level(lines, [stamp, new_line])
     atomic_write_text(p, "\n".join(lines) + "\n")
 
 
@@ -991,7 +992,7 @@ def _set_model_threads(gguf_path: Path, threads: int, detail: str) -> None:
                 lines[i - 1] = stamp
             break
     else:
-        lines += ["", stamp, new_line]
+        lines = insert_top_level(lines, [stamp, new_line])
     atomic_write_text(p, "\n".join(lines) + "\n")
 
 
@@ -1016,7 +1017,7 @@ def _set_model_cache_isolation(gguf_path: Path, needed: bool, detail: str) -> No
                 lines[i - 1] = stamp
             break
     else:
-        lines += ["", stamp, new_line]
+        lines = insert_top_level(lines, [stamp, new_line])
     atomic_write_text(p, "\n".join(lines) + "\n")
 
 
@@ -1106,7 +1107,7 @@ def _set_model_placement(gguf_path: Path, placement, detail: str) -> None:
         None,
     )
     if first is None:
-        out += ["", stamp, *missing]
+        out = insert_top_level(out, [stamp, *missing])
     else:
         out[first + 1 : first + 1] = missing
         out.insert(first, stamp)
@@ -1132,7 +1133,7 @@ def _set_model_ubatch(gguf_path: Path, ubatch: int, batch: int, detail: str) -> 
                 done.add(key)
     missing = [wanted[k] for k in ("ubatch", "batch") if k not in done]
     if missing:
-        lines += ["", stamp] + missing
+        lines = insert_top_level(lines, [stamp, *missing])
     else:
         # Les deux lignes existaient : poser (ou rafraîchir) le tampon au-dessus
         # de la première d'entre elles.

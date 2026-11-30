@@ -34,13 +34,22 @@ def _mark_unloadable(mdir, cause: str) -> None:
     l'ignore au démarrage (sinon il entre au sélecteur et plante au premier message)."""
     import json
 
+    from loom.runtime.model_toml import insert_top_level
+    from loom.utils import atomic_write_text
+
     first = (cause or "refusé").strip().splitlines()[0][:300]
-    with open(Path(mdir) / "model.toml", "a", encoding="utf-8") as fh:
-        fh.write(
-            "\n# Refusé par le llama-server installé : ignoré au démarrage. À retirer si\n"
-            "# un `server_bin` (ex. build du fork) le charge.\n"
-            f"unloadable = {json.dumps(first)}\n"
-        )
+    p = Path(mdir) / "model.toml"
+    lines = p.read_text(encoding="utf-8").splitlines() if p.is_file() else []
+    # Au niveau racine, avant toute section : la découverte lit `unloadable` à la racine.
+    lines = insert_top_level(
+        lines,
+        [
+            "# Refusé par le llama-server installé : ignoré au démarrage. À retirer si",
+            "# un `server_bin` (ex. build du fork) le charge.",
+            f"unloadable = {json.dumps(first)}",
+        ],
+    )
+    atomic_write_text(p, "\n".join(lines) + "\n")
 
 
 def _unmounted_local(S) -> list[dict]:
